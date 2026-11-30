@@ -250,7 +250,9 @@
             let editors = document.querySelectorAll('[data-component="rich-editor"]:not([data-rich-editor-uid])');
             let manager = e.detail.manager;
             editors.forEach(function (editor) {
-                setupRichEditor(editor, manager.tags, manager.locale); // Retrieve tags and locale from the parent manager
+                // Use the editor's own tags if defined, otherwise inherit them from the parent manager
+                let tags = editor.dataset.tags ? editor.dataset.tags.split(',') : manager.tags;
+                setupRichEditor(editor, tags, manager.locale);
             });
 
             let form = e.detail.form;
