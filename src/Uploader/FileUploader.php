@@ -48,16 +48,25 @@ class FileUploader implements FileUploaderInterface
         // See @https://symfony.com/doc/4.4/controller/upload_file.html
         $originalFilename = pathinfo($file->getClientOriginalName(), \PATHINFO_FILENAME);
         $safeFilename = transliterator_transliterate('Any-Latin; Latin-ASCII; [^A-Za-z0-9_] remove; Lower()', $originalFilename);
-        $fileName = $safeFilename . '-' . uniqid() . '.' . $file->guessExtension();
+        $uniqueId = uniqid();
+        $fileName = $safeFilename . '-' . $uniqueId . '.' . $file->guessExtension();
+        $subDirectory = $this->getSubDirectory($uniqueId);
 
         try {
-            $file = $file->move($this->getTargetDirectory($type), $fileName);
+            $file = $file->move(rtrim($this->getTargetDirectory($type), '/') . '/' . $subDirectory, $fileName);
         } catch (FileException $e) {
             return '';
         }
 
         // Generate path from public folder
-        return $this->getFinalPath($file, $type);
+        return $this->getFinalPath($file, $type, $subDirectory);
+    }
+
+    // Two levels of sub-directories (e.g. `5f/ba/`) keep a directory from reaching the
+    // maximum number of files, the same layout Sylius uses for its own images.
+    private function getSubDirectory(string $uniqueId): string
+    {
+        return substr($uniqueId, 0, 2) . '/' . substr($uniqueId, 2, 2);
     }
 
     /**
@@ -73,11 +82,11 @@ class FileUploader implements FileUploaderInterface
         }
     }
 
-    private function getFinalPath(File $file, string $type): string
+    private function getFinalPath(File $file, string $type, string $subDirectory): string
     {
         switch ($type) {
             case self::FILE_TYPE_IMAGE:
-                return $file->getBasename();
+                return $subDirectory . '/' . $file->getBasename();
             default:
                 return str_replace($this->publicDirectory, '', $file->getPathname());
         }
